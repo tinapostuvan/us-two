@@ -65,6 +65,7 @@ const IDEAS = [
   ['💆', 'Back massage', 'As long as you want, no complaining'],
   ['🤏', 'Back scratchies', 'Exactly where it itches'],
   ['🍝', 'Dinner', 'My treat, you pick the place'],
+  ['🍰', 'Homemade dessert', 'Something sweet for my sweetie'],
   ['🤗', 'Unlimited cuddlies & kissies', 'Never expires ♥'],
   ['🎁', 'A surprise date', 'I plan everything, you just show up'],
 ];
