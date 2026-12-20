@@ -1,0 +1,110 @@
+import { sb, state, q, nameOf } from '../supa.js';
+import { $, $$, esc, icon, openSheet, ask, formData, toast, showError } from '../ui.js';
+
+let root, tab = 'mine';
+
+async function render(el) {
+  root = el;
+  const all = await q(sb.from('coupons').select('*').order('status').order('created_at', { ascending: false }));
+  const me = state.user.id;
+  const list = all.filter(c => (tab === 'mine' ? c.to_user === me : c.from_user === me));
+  const partner = state.partner?.name || 'them';
+
+  el.innerHTML = `
+    <div class="page">
+      <div class="page-head">
+        <div class="row"><a class="icon-btn" href="#/more">${icon.back}</a><div><h1>Coupon <em>book</em></h1></div></div>
+      </div>
+      <div class="seg" style="margin-bottom:16px">
+        <button data-tab="mine" class="${tab === 'mine' ? 'on' : ''}">For me</button>
+        <button data-tab="given" class="${tab === 'given' ? 'on' : ''}">I gave ${esc(partner)}</button>
+      </div>
+      ${list.length ? `<div class="list">${list.map(c => coupon(c, tab)).join('')}</div>` : `<div class="empty"><span class="big">🎟️</span>${
+        tab === 'mine' ? `No coupons yet. Drop ${esc(partner)} a hint 😉` : `Make ${esc(partner)} a coupon: a massage, breakfast in bed, choosing the movie…`}</div>`}
+    </div>
+    ${state.partner ? '<button class="fab" aria-label="New coupon">+</button>' : ''}`;
+
+  $$('[data-tab]', el).forEach(b => b.onclick = () => { tab = b.dataset.tab; render(root); });
+  const fab = $('.fab', el);
+  if (fab) fab.onclick = () => create();
+  $$('[data-redeem]', el).forEach(b => b.onclick = async () => {
+    const c = all.find(x => x.id === b.dataset.redeem);
+    if (!await ask(`Redeem “${c.title}”?`, `${nameOf(c.from_user)} will see that you've used it.`, 'Redeem ♥')) return;
+    try {
+      await q(sb.from('coupons').update({ status: 'redeemed', redeemed_at: new Date().toISOString() }).eq('id', c.id));
+      toast('Redeemed! Enjoy ♥'); render(root);
+    } catch (err) { showError(err); }
+  });
+  $$('[data-del]', el).forEach(b => b.onclick = async () => {
+    const c = all.find(x => x.id === b.dataset.del);
+    if (!await ask(`Take back “${c.title}”?`, '', 'Delete', true)) return;
+    try { await q(sb.from('coupons').delete().eq('id', c.id)); render(root); } catch (err) { showError(err); }
+  });
+}
+
+function coupon(c, tab) {
+  const used = c.status === 'redeemed';
+  const when = used && c.redeemed_at ? new Date(c.redeemed_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
+  return `
+    <div class="coupon ${used ? 'used' : ''}">
+      <div class="stub">${esc(c.emoji)}</div>
+      <div class="body">
+        <div class="small muted">${tab === 'mine' ? `From ${esc(nameOf(c.from_user))}` : `For ${esc(nameOf(c.to_user))}`}</div>
+        <h3>${esc(c.title)}</h3>
+        ${c.description ? `<div class="desc">${esc(c.description)}</div>` : '<div style="height:8px"></div>'}
+        ${used ? `<span class="chip">Redeemed ${when}</span>`
+          : tab === 'mine' ? `<button class="btn rose sm" data-redeem="${c.id}">Redeem</button>`
+          : `<span class="chip rose">Not used yet</span> <button class="link" data-del="${c.id}" style="margin-left:8px">Delete</button>`}
+      </div>
+    </div>`;
+}
+
+// Tina's coupon set: quick picks in the form, and "Give the whole set" makes all of them at once
+const IDEAS = [
+  ['🦶', 'Foot massage', '20 minutes, with lotion'],
+  ['💆', 'Back massage', 'As long as you want, no complaining'],
+  ['🤏', 'Back scratchies', 'Exactly where it itches'],
+  ['🍝', 'Dinner', 'My treat, you pick the place'],
+  ['🤗', 'Unlimited cuddlies & kissies', 'Never expires ♥'],
+  ['🎁', 'A surprise date', 'I plan everything, you just show up'],
+];
+
+function create() {
+  let emoji = '🎟️';
+  const { el, close } = openSheet(`
+    <h2>A coupon for ${esc(state.partner.name)}</h2>
+    <div class="field" style="margin-bottom:14px"><span>Need ideas?</span>
+      <div class="row" style="flex-wrap:wrap;gap:6px">${IDEAS.map((x, i) => `<button type="button" class="chip" data-idea="${i}" style="border:0;cursor:pointer">${x[0]} ${esc(x[1])}</button>`).join('')}</div>
+      <button type="button" class="btn soft sm" data-all style="margin-top:10px">🎟️ Give the whole set (${IDEAS.length} coupons)</button>
+    </div>
+    <form class="form">
+      <div class="form-row" style="grid-template-columns:72px 1fr">
+        <label class="field"><span>Emoji</span><input name="emoji" maxlength="4" value="${emoji}" style="text-align:center;font-size:22px;padding:8px"></label>
+        <label class="field"><span>Coupon for…</span><input name="title" required maxlength="60" placeholder="One back massage"></label>
+      </div>
+      <label class="field"><span>Small print (optional)</span><input name="description" maxlength="140" placeholder="Valid any day, forever ♥"></label>
+      <div class="actions"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn rose">Give it 🎁</button></div>
+    </form>`);
+  const form = $('form', el);
+  $$('[data-idea]', el).forEach(b => b.onclick = () => {
+    const [e, t, d] = IDEAS[Number(b.dataset.idea)];
+    form.emoji.value = e; form.title.value = t; form.description.value = d;
+  });
+  $('[data-all]', el).onclick = async () => {
+    if (!await ask(`Give ${state.partner.name} all ${IDEAS.length} coupons?`, IDEAS.map(x => `${x[0]} ${x[1]}`).join(' · '), 'Give them 🎁')) return;
+    try {
+      await q(sb.from('coupons').insert(IDEAS.map(([e, t, d]) => ({ emoji: e, title: t, description: d, to_user: state.partner.id }))));
+      close(); tab = 'given'; toast(`${IDEAS.length} coupons sent to ${state.partner.name} 🎁`); render(root);
+    } catch (err) { showError(err); }
+  };
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const f = formData(form);
+    try {
+      await q(sb.from('coupons').insert({ emoji: f.emoji || '🎟️', title: f.title, description: f.description || null, to_user: state.partner.id }));
+      close(); tab = 'given'; toast(`Sent to ${state.partner.name} 🎁`); render(root);
+    } catch (err) { showError(err); }
+  };
+}
+
+export default { render };

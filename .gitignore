@@ -1,0 +1,11 @@
+# Your real keys: never upload these
+.env
+.env.*
+!.env.example
+
+# Made from .env by scripts/make_config.py
+js/config.js
+
+# Private notes: stay on this computer only (the repo is public)
+CLAUDE.md
+notes.txt
