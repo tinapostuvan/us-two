@@ -68,6 +68,7 @@ const IDEAS = [
   ['🍰', 'Homemade dessert', 'Something sweet for my sweetie'],
   ['🤗', 'Unlimited cuddlies & kissies', 'Never expires ♥'],
   ['🎁', 'A surprise date', 'I plan everything, you just show up'],
+  ['👙', 'Lingerie night', 'You pick, I wear it 😉'],
 ];
 
 function create() {
@@ -75,7 +76,7 @@ function create() {
   const { el, close } = openSheet(`
     <h2>A coupon for ${esc(state.partner.name)}</h2>
     <div class="field" style="margin-bottom:14px"><span>Need ideas?</span>
-      <div class="row" style="flex-wrap:wrap;gap:6px">${IDEAS.map((x, i) => `<button type="button" class="chip" data-idea="${i}" style="border:0;cursor:pointer">${x[0]} ${esc(x[1])}</button>`).join('')}</div>
+      <div class="ideas">${IDEAS.map((x, i) => `<button type="button" class="idea" data-idea="${i}"><span class="e">${x[0]}</span><span>${esc(x[1])}</span></button>`).join('')}</div>
       <button type="button" class="btn soft sm" data-all style="margin-top:10px">🎟️ Give the whole set (${IDEAS.length} coupons)</button>
     </div>
     <form class="form">

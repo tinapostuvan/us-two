@@ -610,3 +610,14 @@ div.ev-row { cursor: default; background: linear-gradient(135deg, #FDE7EE, #F3E4
 .remind-custom { gap: 6px; align-items: center; font-size: 14px; color: var(--ink-2); }
 .remind-when .input { padding: 10px 12px; }
 .remind-custom input.input { width: 72px; text-align: center; }
+
+/* Coupon ideas: two columns of little tiles (an odd last one spans both) */
+.ideas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.idea {
+  display: flex; align-items: center; gap: 8px; text-align: left; cursor: pointer;
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: 14px; background: #fff;
+  font-size: 13px; font-weight: 600; line-height: 1.25; color: var(--ink);
+}
+.idea .e { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; background: #FDE7EE; font-size: 16px; }
+.idea:hover, .idea:active { border-color: var(--rose); }
+.ideas .idea:last-child:nth-child(odd) { grid-column: 1 / -1; }
