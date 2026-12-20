@@ -104,7 +104,7 @@ Without this the app shows a simple gray map. With it you get real Google Maps a
    Both keys: **API restrictions** → only **Maps JavaScript API** and **Places API (New)**; **Application restrictions** → **Websites**.
    - **Us Two - local (computer only)**: websites `http://127.0.0.1:8080/*` and `http://127.0.0.1:8081/*` (the port Claude tests on).
      Its value goes **only** into `.env` as `GOOGLE_MAPS_API_KEY=...`. Never into GitHub.
-   - **Us Two - website (github.io only)**: website `https://tinapostuvan.github.io/us-two/*` only.
+   - **Us Two - website (github.io only)**: website `https://tinapostuvan.github.io/*` only (not `.../us-two/*`: browsers send only the site name with search requests, so the longer address makes search fail).
      Its value goes **only** into the GitHub secret `GOOGLE_MAPS_API_KEY` (step 3 of "Put it online"). Not into `.env`.
    - Why: the live site shows its key to every visitor's browser. Because that key only works on your github.io address,
      and the local key is never published, nobody can use either one on their own computer.
