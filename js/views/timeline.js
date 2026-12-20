@@ -56,8 +56,9 @@ async function render(el) {
       <div class="page-head">
         <div><h1>Our <em>story</em></h1><div class="sub">${moments.length} memor${moments.length === 1 ? 'y' : 'ies'} and counting</div></div>
       </div>
-      ${moments.length ? `<div class="tl">${items}</div>` : `
+      ${moments.length ? '' : `
         <div class="empty"><span class="big">📖</span>Your story starts here.<br>Add the day you met, your first date, your first trip…</div>`}
+      ${entries.length ? `<div class="tl">${items}</div>` : ''}
       <div class="heart-divider">♥ ♥ ♥</div>
     </div>
     <button class="fab" aria-label="Add a memory">+</button>`;
