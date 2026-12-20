@@ -14,7 +14,7 @@ async function render(el) {
       </form>
       <div class="card reminders" style="margin-top:12px">
         <div style="font-weight:600">🔔 Reminders</div>
-        <div class="small muted" style="margin:2px 0 12px">A notification at 9:00 before your plans (choose when in each event; 1 day before by default). Turn it on on each phone.</div>
+        <div class="small muted" style="margin:2px 0 12px">A notification at 9:00 before your plans. Turn it on on each phone.</div>
         <div class="rem-body small muted">Checking…</div>
       </div>
       <div class="card" style="margin-top:12px">
