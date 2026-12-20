@@ -1,4 +1,5 @@
 import { sb, state, q, loadProfiles } from '../supa.js';
+import { pushSupported, remindersOn, turnOn, turnOff, sendTest } from '../push.js';
 import { $, $$, esc, icon, formData, toast, showError, ask, openSheet, COLORS } from '../ui.js';
 
 async function render(el) {
@@ -11,6 +12,11 @@ async function render(el) {
         <div class="field"><span>Your colour</span><div class="swatches"></div></div>
         <button class="btn rose">Save</button>
       </form>
+      <div class="card reminders" style="margin-top:12px">
+        <div style="font-weight:600">🔔 Reminders</div>
+        <div class="small muted" style="margin:2px 0 12px">A notification at 9:00 before your plans (choose when in each event; 1 day before by default). Turn it on on each phone.</div>
+        <div class="rem-body small muted">Checking…</div>
+      </div>
       <div class="card" style="margin-top:12px">
         <div class="small muted">Signed in as</div>
         <div style="font-weight:600;margin-bottom:12px">${esc(state.user.email)}</div>
@@ -40,9 +46,27 @@ async function render(el) {
     } catch (err) { showError(err); }
   };
   $('[data-pw]', el).onclick = changePassword;
+  drawReminders($('.rem-body', el));
   $('[data-out]', el).onclick = async () => {
     if (await ask('Sign out?', '', 'Sign out')) await sb.auth.signOut();
   };
+}
+
+/** The reminders card: on/off for this phone, plus a test button. */
+async function drawReminders(box) {
+  if (!pushSupported) { box.textContent = 'This browser can\'t show notifications. Install the app on your phone (⋮ → Install app) and open it from there.'; return; }
+  const on = await remindersOn();
+  box.className = 'rem-body';
+  box.innerHTML = on
+    ? `<div class="row" style="gap:8px"><span class="chip rose">On for this phone ✓</span><span style="flex:1"></span>
+         <button class="link" data-rtest>Send a test</button><button class="link" data-roff>Turn off</button></div>`
+    : `<button class="btn rose block" data-ron>Turn on reminders</button>`;
+  const run = async (btn, fn) => { btn.disabled = true; try { await fn(); } catch (err) { showError(err); } drawReminders(box); };
+  if (box.querySelector('[data-ron]')) box.querySelector('[data-ron]').onclick = e => run(e.target, async () => { await turnOn(); toast('Reminders on 🔔'); });
+  if (box.querySelector('[data-roff]')) box.querySelector('[data-roff]').onclick = e => run(e.target, async () => { await turnOff(); toast('Reminders off'); });
+  if (box.querySelector('[data-rtest]')) box.querySelector('[data-rtest]').onclick = e => run(e.target, async () => {
+    const n = await sendTest(); toast(n ? 'Test sent! It should pop up in a moment 🔔' : 'Nothing was sent. Try turning reminders off and on again.');
+  });
 }
 
 /** Change your own login password (it's changed in Supabase, so it works on every phone right away). */

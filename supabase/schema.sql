@@ -33,6 +33,7 @@ alter table public.countdowns add column if not exists note text;
 alter table public.countdowns add column if not exists owner uuid references public.profiles on delete set null; -- null = both of us
 alter table public.countdowns add column if not exists countdown boolean not null default true; -- show in Counting down
 alter table public.countdowns add column if not exists yearly boolean not null default false;   -- birthdays
+alter table public.countdowns add column if not exists remind_days int default 1;     -- reminder N days before at 9:00 (0 = on the day), null = no reminder
 
 create table if not exists public.places (
   id uuid primary key default gen_random_uuid(),
@@ -160,3 +161,24 @@ create policy "photos: signed in upload" on storage.objects
   for insert to authenticated with check (bucket_id = 'photos');
 create policy "photos: signed in delete" on storage.objects
   for delete to authenticated using (bucket_id = 'photos');
+
+-- ───────── Reminders: notifications the day before an event ─────────
+-- Each phone that turned reminders on (its push address). Each person only sees their own.
+create table if not exists public.push_subscriptions (
+  endpoint text primary key,
+  user_id uuid not null references auth.users on delete cascade default auth.uid(),
+  p256dh text not null,
+  auth text not null,
+  created_at timestamptz not null default now()
+);
+alter table public.push_subscriptions enable row level security;
+drop policy if exists "own push subscriptions" on public.push_subscriptions;
+create policy "own push subscriptions" on public.push_subscriptions
+  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- Which days' reminders were already sent, so they never go out twice. Only the reminder function uses it.
+create table if not exists public.reminder_log (
+  day date primary key,
+  sent_at timestamptz not null default now()
+);
+alter table public.reminder_log enable row level security;  -- no policy: the app can't read or change it

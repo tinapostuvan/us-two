@@ -14,7 +14,7 @@ const save = () => localStorage.setItem('us-two-demo', JSON.stringify(db));
 const him = db.profiles.find(p => p.id === HIM);
 if (him?.name === 'Him') { him.name = 'Luka'; him.color = '#12B5CB'; save(); }
 const defaults = {
-  countdowns: () => ({ emoji: '✨', created_by: ME, countdown: true, yearly: false, owner: null }), places: () => ({ wishers: [], status: 'wish', created_by: ME }),
+  countdowns: () => ({ emoji: '✨', created_by: ME, countdown: true, yearly: false, owner: null, remind_days: 1 }), places: () => ({ wishers: [], status: 'wish', created_by: ME }),
   moments: () => ({ photos: [], created_by: ME }), coupons: () => ({ emoji: '🎟️', from_user: ME, status: 'available' }),
   watchlist: () => ({ kind: 'movie', status: 'to_watch', added_by: ME }), quiz_questions: () => ({ author: ME }),
   quiz_answers: () => ({ answerer: ME }),

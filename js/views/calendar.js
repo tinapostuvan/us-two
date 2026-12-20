@@ -251,6 +251,7 @@ export function editEvent(ev, { date, countdown = true, onSaved } = {}) {
       <div class="field"><span>Emoji</span><div class="swatches" data-emoji></div></div>
       <label class="check"><input type="checkbox" name="countdown" ${(ev ? ev.countdown !== false : countdown) ? 'checked' : ''}> ⏳ Count down to this on Home</label>
       <label class="check"><input type="checkbox" name="yearly" ${ev?.yearly ? 'checked' : ''}> 🔁 Every year (birthdays…)</label>
+      ${reminderField(ev)}
       <label class="field"><span>Note (optional)</span><textarea name="note" maxlength="500" placeholder="Flight at 7:05, bring the camera">${esc(ev?.note || '')}</textarea></label>
       ${ev ? '<button type="button" class="btn ghost block" data-ics>📅 Add to my phone calendar</button>' : ''}
       <div class="actions">
@@ -271,6 +272,7 @@ export function editEvent(ev, { date, countdown = true, onSaved } = {}) {
     $$('button', emojiBox).forEach(b => b.onclick = () => { emoji = b.textContent; drawEmoji(); });
   };
   drawEmoji();
+  wireReminder($('form', el));
 
   $('form', el).onsubmit = async e => {
     e.preventDefault();
@@ -279,6 +281,7 @@ export function editEvent(ev, { date, countdown = true, onSaved } = {}) {
     const row = {
       title: f.title, date: f.date, end_date: end, time: f.time || null, note: f.note || null, emoji,
       owner: owner || null, countdown: !!e.target.countdown.checked, yearly: !!e.target.yearly.checked,
+      remind_days: readReminder(e.target),
     };
     try {
       if (ev) await q(sb.from('countdowns').update(row).eq('id', ev.id));
@@ -295,6 +298,39 @@ export function editEvent(ev, { date, countdown = true, onSaved } = {}) {
       try { await q(sb.from('countdowns').delete().eq('id', ev.id)); onSaved?.(); } catch (err) { showError(err); }
     }
   };
+}
+
+// ── Reminder per event: a notification at 9:00, N days before (0 = on the day). Off = nobody gets one. ──
+const REMIND_PICKS = [[0, 'On the day'], [1, '1 day before'], [2, '2 days before'], [7, '1 week before']];
+
+function reminderField(ev) {
+  const days = ev ? (ev.remind_days === undefined ? 1 : ev.remind_days) : 1; // new events: 1 day before
+  const on = days !== null;
+  const known = REMIND_PICKS.some(([n]) => n === days);
+  return `<div class="remind">
+    <label class="check"><input type="checkbox" name="remind" ${on ? 'checked' : ''}> 🔔 Remind us (notification at 9:00)</label>
+    <div class="remind-when row" ${on ? '' : 'hidden'}>
+      <select name="remind_pick" class="input">
+        ${REMIND_PICKS.map(([n, label]) => `<option value="${n}" ${on && n === days ? 'selected' : ''}>${label}</option>`).join('')}
+        <option value="custom" ${on && !known ? 'selected' : ''}>Custom…</option>
+      </select>
+      <label class="remind-custom row" ${on && !known ? '' : 'hidden'}>
+        <input type="number" class="input" name="remind_custom" min="0" max="365" value="${on && !known ? days : 3}"><span>days before</span>
+      </label>
+    </div>
+  </div>`;
+}
+
+function wireReminder(form) {
+  const when = $('.remind-when', form), custom = $('.remind-custom', form);
+  form.remind.onchange = () => { when.hidden = !form.remind.checked; };
+  form.remind_pick.onchange = () => { custom.hidden = form.remind_pick.value !== 'custom'; };
+}
+
+function readReminder(form) {
+  if (!form.remind.checked) return null;
+  if (form.remind_pick.value !== 'custom') return Number(form.remind_pick.value);
+  return Math.max(0, Math.min(365, Math.round(Number(form.remind_custom.value) || 0)));
 }
 
 /** Save one event as a .ics file: the phone offers to add it to its own calendar. */

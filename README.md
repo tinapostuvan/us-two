@@ -144,6 +144,17 @@ You both have Android phones. Open that link in Chrome on each phone, sign in, t
 
 The first time you sign in, you choose your name and colour.
 
+## 6. Reminders (notifications before your plans)
+
+Each event in the calendar has **🔔 Remind us**: on by default, 1 day before, at 9:00. You can pick on the day, 2 days, a week, a custom number of days, or untick it so nobody gets one. Your anniversary always reminds you the day before. Both of you get every reminder.
+
+How it works (already set up, free):
+- The Supabase function **daily-reminders** (Edge Functions) runs every hour (Database → Cron job `us-two-reminders`) and sends at 9:00 Slovenian time, once a day.
+- It needs one secret: **Edge Functions → Secrets → `VAPID_PRIVATE_KEY`** (the value from your `.env`). Never put it on GitHub. The matching public key is in `js/push.js` and is meant to be public.
+- If you ever change the function code, paste `supabase/functions/daily-reminders/index.ts` into Edge Functions → daily-reminders → Code and deploy. Keep "Verify JWT" off in its settings (the schedule has no login).
+
+On **each phone**: open the installed app → **Us → Settings → 🔔 Reminders → Turn on reminders** → Allow. Tap **Send a test** to check it works.
+
 ---
 
 ## Changing things later
