@@ -307,6 +307,7 @@ button.link { background: none; border: 0; padding: 0; color: var(--rose-ink); f
 .tl-year {
   display: flex; align-items: center; gap: 10px;
   font: 400 italic 26px var(--serif); color: var(--rose); margin: 22px 0 10px -22px;
+  position: relative; z-index: 1; background: var(--bg); padding: 4px 0; /* the dotted thread pauses behind the year */
 }
 .tl-year::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, #F2B8C8, transparent); }
 .tl-item { position: relative; margin-bottom: 14px; }
