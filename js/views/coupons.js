@@ -68,7 +68,7 @@ const IDEAS = [
   ['🍰', 'Homemade dessert', 'Something sweet for my sweetie'],
   ['🤗', 'Unlimited cuddlies & kissies', 'Never expires ♥'],
   ['🎁', 'A surprise date', 'I plan everything, you just show up'],
-  ['👙', 'Lingerie night', 'You pick, I wear it 😉'],
+  ['🎀', 'Lingerie night', 'You pick, I wear it 😉'],
 ];
 
 function create() {
