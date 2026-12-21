@@ -74,8 +74,83 @@ export function openSheet(html, { onClose } = {}) {
   const close = () => { backdrop.remove(); onClose?.(); };
   backdrop.addEventListener('click', e => { if (e.target === backdrop && !el.dataset.busy) close(); });
   $$('[data-close]', el).forEach(b => b.addEventListener('click', close));
+  enhanceDates(el);
   $('#sheet-root').appendChild(backdrop);
   return { el, close };
+}
+
+// ───────── Date fields ─────────
+// Phones show their own date box: its format follows the phone's language (mm/dd/yyyy on a US-English
+// phone) and you can't type in it. So every <input type="date"> in a sheet becomes: a text box that always
+// reads dd.mm.yyyy and opens the number keyboard, plus a 📅 button for the calendar picker.
+// The original date input stays (hidden under the button) and keeps its name, value, min/max and
+// change events, so forms and the code around them work exactly as before.
+
+const toDMY = iso => (/^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? `${iso.slice(8)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '');
+
+/** "21.12.2026", "1.3.2024", "21122026", "1.3.24" → "2026-12-21"; '' if empty; null if not a real date. */
+function fromDMY(text) {
+  const s = text.trim();
+  if (!s) return '';
+  let parts = s.split(/[^0-9]+/).filter(Boolean);
+  if (parts.length === 1 && parts[0].length === 8) parts = [parts[0].slice(0, 2), parts[0].slice(2, 4), parts[0].slice(4)];
+  if (parts.length !== 3) return null;
+  let [d, m, y] = parts.map(Number);
+  if (parts[2].length <= 2) y += 2000;
+  if (parts[2].length === 3 || y < 1900 || y > 2200) return null;
+  const date = new Date(y, m - 1, d);
+  if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) return null;
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+export function enhanceDates(root) {
+  $$('input[type="date"]', root).forEach(native => {
+    if (native.dataset.enhanced) return;
+    native.dataset.enhanced = '1';
+    const wrap = document.createElement('span');
+    wrap.className = 'datefield';
+    native.replaceWith(wrap);
+    wrap.innerHTML = `<input type="text" class="date-text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="dd.mm.yyyy">
+      <button type="button" class="date-pick" aria-label="Choose on the calendar">📅</button>`;
+    wrap.appendChild(native);
+    native.tabIndex = -1;
+    const text = $('.date-text', wrap);
+    if (native.required) { text.required = true; native.required = false; }
+    text.value = toDMY(native.value);
+
+    // Code that sets the date (e.g. "Until" cleared, or filled from a plan) updates the text box too.
+    const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    Object.defineProperty(native, 'value', {
+      get() { return proto.get.call(this); },
+      set(v) { proto.set.call(this, v); text.value = toDMY(v); text.setCustomValidity(''); wrap.classList.remove('bad'); },
+    });
+
+    const check = (final) => {
+      const iso = fromDMY(text.value);
+      let msg = '';
+      if (iso === null) msg = final || text.value.length >= 10 ? 'Write the date as dd.mm.yyyy, e.g. 21.12.2026' : '';
+      else if (iso && native.min && iso < native.min) msg = `Pick ${toDMY(native.min)} or later`;
+      else if (iso && native.max && iso > native.max) msg = `Pick ${toDMY(native.max)} or earlier`;
+      text.setCustomValidity(msg);
+      wrap.classList.toggle('bad', !!msg);
+      if (iso !== null && !msg && iso !== proto.get.call(native)) {
+        proto.set.call(native, iso);
+        native.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      return iso;
+    };
+
+    text.addEventListener('input', e => {
+      // Add the dots while typing digits: 21 → 21. → 21.12 → 21.12.
+      if (!e.inputType?.startsWith('delete') && /^(\d{2}|\d{1,2}\.\d{2})$/.test(text.value)) text.value += '.';
+      if (text.value.length >= 10 || text.value === '') check(false);
+    });
+    text.addEventListener('blur', () => { const iso = check(true); if (iso) text.value = toDMY(iso); });
+    native.addEventListener('change', () => { text.value = toDMY(proto.get.call(native)); text.setCustomValidity(''); wrap.classList.remove('bad'); });
+    $('.date-pick', wrap).addEventListener('click', () => {
+      try { native.showPicker(); } catch { native.focus(); native.click(); }
+    });
+  });
 }
 
 /** A friendly yes/no question, instead of the browser's confirm(). */

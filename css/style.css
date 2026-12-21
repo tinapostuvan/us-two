@@ -630,3 +630,22 @@ div.ev-row { cursor: default; background: linear-gradient(135deg, #FDE7EE, #F3E4
   padding: 10px 12px; border-radius: 14px; background: #F3EEFF; font-size: 13px; color: var(--ink-2); }
 .link-note.ask { background: #FFF4F7; border: 1px dashed #F2B8C8; }
 .link-note + .link-note { margin-top: 8px; }
+
+/* Our own date field: dd.mm.yyyy text box + calendar button (the real date input hides under the button) */
+.datefield { position: relative; display: flex; align-items: stretch; min-width: 0; }
+.datefield .date-text {
+  flex: 1; min-width: 0; width: 100%; border: 1.5px solid var(--line); background: var(--surface);
+  border-radius: var(--radius-sm); padding: 12px 44px 12px 14px; outline: none; font-size: 16px; letter-spacing: .02em;
+}
+.datefield .date-text:focus { border-color: var(--rose); }
+.datefield.bad .date-text { border-color: #D64545; background: #FFF6F6; }
+.datefield .date-pick {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px;
+  border: 0; border-radius: 10px; background: transparent; font-size: 18px; cursor: pointer;
+}
+.datefield .date-pick:hover { background: #FDE7EE; }
+.datefield input[type="date"] {
+  position: absolute; right: 4px; bottom: 0; width: 38px; height: 1px; padding: 0; border: 0;
+  opacity: 0; pointer-events: none;
+}
+.form-row .datefield .date-text, .row .datefield .date-text { padding-left: 11px; padding-right: 40px; }
