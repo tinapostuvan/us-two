@@ -1,6 +1,6 @@
 import { feature } from 'https://cdn.jsdelivr.net/npm/topojson-client@3/+esm';
 import { sb, state, q, nameOf, colorOf } from '../supa.js';
-import { $, $$, esc, openSheet, ask, toast, showError, todayStr, fmtDate, renderPhotos } from '../ui.js';
+import { $, $$, esc, openSheet, ask, toast, showError, todayStr, fmtDate, fmtRange, renderPhotos } from '../ui.js';
 import { GOOGLE_MAPS_KEY } from '../config.js';
 import { editMoment } from './timeline.js';
 
@@ -278,7 +278,7 @@ async function openPlace(p) {
     </div>
     ${moments.length ? `<div class="list" style="margin-top:12px">${moments.map(m => `
       <div class="card" data-m="${m.id}">
-        <div class="muted small">${fmtDate(m.date)}</div><div style="font-weight:600">${esc(m.title)}</div>
+        <div class="muted small">${fmtRange(m.date, m.end_date, { day: 'numeric', month: 'short', year: 'numeric' })}</div><div style="font-weight:600">${esc(m.title)}</div>
         <div data-photos></div>
       </div>`).join('')}</div>` : ''}
     <div class="form" style="margin-top:18px">

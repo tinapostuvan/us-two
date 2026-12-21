@@ -1,6 +1,6 @@
 import { sb, q, uploadPhoto, removePhotos, nameOf, colorOf } from '../supa.js';
 import { loadEngine, savedPos, placeFromResult } from './map.js';
-import { $, $$, esc, openSheet, ask, formData, toast, showError, todayStr, fmtDate, renderPhotos, photoPicker, initial, ordinal } from '../ui.js';
+import { $, $$, esc, openSheet, ask, formData, toast, showError, todayStr, fmtDate, fmtRange, renderPhotos, photoPicker, initial, ordinal } from '../ui.js';
 
 let root;
 
@@ -40,7 +40,7 @@ async function render(el) {
       <article class="tl-item card" data-id="${m.id}" style="--who:${colorOf(m.created_by)}">
         <div class="row">
           <div class="grow">
-            <div class="date">${fmtDate(m.date, { day: 'numeric', month: 'long' })}</div>
+            <div class="date">${fmtRange(m.date, m.end_date)}</div>
             <h3>${esc(m.title)}</h3>
           </div>
           <span class="avatar" title="Added by ${esc(nameOf(m.created_by))}" style="background:${colorOf(m.created_by)}">${initial(nameOf(m.created_by))}</span>
@@ -76,16 +76,25 @@ async function render(el) {
 
 /**
  * Add or edit a memory. Used by the timeline, and by the map when you mark a place as visited.
- * `preset` can hold { title, place_id, date } for a new memory.
+ * `preset` can hold { title, place_id, date, end_date, event_id } for a new memory.
  */
 export async function editMoment(m, { preset = {}, onSaved } = {}) {
-  const places = await q(sb.from('places').select('id,name,kind,status,visited_on,country_code,lat,lng,google_place_id').order('name'));
+  const [places, plans, links] = await Promise.all([
+    q(sb.from('places').select('id,name,kind,status,visited_on,country_code,lat,lng,google_place_id').order('name')),
+    q(sb.from('countdowns').select('id,title,emoji,date,end_date,yearly').eq('yearly', false).lte('date', todayStr()).order('date')),
+    q(sb.from('moments').select('id,event_id').not('event_id', 'is', null)),
+  ]);
+  let eventId = m?.event_id ?? preset.event_id ?? null;
   const placeId = m?.place_id || preset.place_id || '';
   const { el, close } = openSheet(`
     <h2>${m ? 'Edit memory' : preset.title ? `${esc(preset.title)} ♥` : 'New memory'}</h2>
     <form class="form">
       <label class="field"><span>Title</span><input name="title" required maxlength="80" placeholder="Our first date" value="${esc(m?.title ?? preset.title ?? '')}"></label>
-      <label class="field"><span>Date</span><input type="date" name="date" required value="${m?.date || preset.date || todayStr()}"></label>
+      <div class="form-row">
+        <label class="field"><span>Date</span><input type="date" name="date" required value="${m?.date || preset.date || todayStr()}"></label>
+        <label class="field"><span>Until (optional)</span><input type="date" name="end_date" value="${m?.end_date || preset.end_date || ''}"></label>
+      </div>
+      <div data-link></div>
       <div class="field"><span>Where? (optional)</span><div data-where></div></div>
       <label class="field"><span>A few words</span><textarea name="note" maxlength="2000" placeholder="What made it special?">${esc(m?.note)}</textarea></label>
       <div class="field"><span>Photos</span><div data-picker></div></div>
@@ -94,6 +103,40 @@ export async function editMoment(m, { preset = {}, onSaved } = {}) {
         <button class="btn rose" data-save>Save</button>
       </div>
     </form>`);
+  const startIn = $('[name=date]', el), endIn = $('[name=end_date]', el);
+  const syncMin = () => { endIn.min = startIn.value; if (endIn.value && endIn.value < startIn.value) endIn.value = ''; };
+  startIn.addEventListener('change', syncMin); syncMin();
+
+  // Linking to a plan from the calendar, so the calendar shows the trip once (as this memory), not twice.
+  const linkBox = $('[data-link]', el);
+  const takenBy = Object.fromEntries(links.map(x => [x.event_id, x.id]));
+  const dismissed = new Set();
+  const drawLink = () => {
+    const linked = plans.find(p => p.id === eventId);
+    if (linked) {
+      linkBox.innerHTML = `<div class="link-note"><span>🔗 From our plan <b>${esc(linked.emoji || '')} ${esc(linked.title)}</b></span><button type="button" class="link" data-unlink>Unlink</button></div>`;
+      $('[data-unlink]', linkBox).onclick = () => { dismissed.add(eventId); eventId = null; drawLink(); };
+      return;
+    }
+    const from = startIn.value, to = endIn.value && endIn.value > from ? endIn.value : from;
+    const hits = plans.filter(p => !dismissed.has(p.id) && (!takenBy[p.id] || takenBy[p.id] === m?.id)
+      && p.date <= to && (p.end_date || p.date) >= from);
+    linkBox.innerHTML = hits.map(p => `<div class="link-note ask">
+        <span>Is this <b>${esc(p.emoji || '')} ${esc(p.title)}</b> from the calendar?</span>
+        <span class="row" style="gap:6px"><button type="button" class="btn rose sm" data-yes="${p.id}">Yes, link them</button><button type="button" class="link" data-no="${p.id}">No</button></span>
+      </div>`).join('');
+    $$('[data-yes]', linkBox).forEach(b => b.onclick = () => {
+      eventId = b.dataset.yes;
+      const plan = plans.find(p => p.id === eventId);
+      const form = $('form', el);
+      if (!form.title.value.trim()) form.title.value = plan.title;           // fill what's still empty
+      if (!endIn.value && plan.end_date && plan.end_date > startIn.value) endIn.value = plan.end_date;
+      drawLink();
+    });
+    $$('[data-no]', linkBox).forEach(b => b.onclick = () => { dismissed.add(b.dataset.no); drawLink(); });
+  };
+  startIn.addEventListener('change', drawLink); endIn.addEventListener('change', drawLink);
+  drawLink();
   const picker = photoPicker($('[data-picker]', el), m?.photos || []);
   const where = wherePicker($('[data-where]', el), places, places.find(p => p.id === placeId) || null);
 
@@ -105,7 +148,8 @@ export async function editMoment(m, { preset = {}, onSaved } = {}) {
     const files = picker.files();
     btn.textContent = 'Saving…';
     try {
-      const { title, date, note } = formData(e.target);
+      const { title, date, note, end_date } = formData(e.target);
+      const end = end_date && end_date > date ? end_date : null; // only a later day makes it a trip
       const { uploaded, failed } = await uploadMany(files, (done, total) => {
         btn.textContent = `Uploading ${done} of ${total}…`;
       });
@@ -119,7 +163,7 @@ export async function editMoment(m, { preset = {}, onSaved } = {}) {
       if (place && !place.id) {
         place = await q(sb.from('places').insert({ ...place, wishers: [], status: 'visited', visited_on: date }).select().single());
       }
-      const row = { title, date, note: note || null, place_id: place?.id || null, photos: [...picker.keep(), ...uploaded] };
+      const row = { title, date, end_date: end, event_id: eventId, note: note || null, place_id: place?.id || null, photos: [...picker.keep(), ...uploaded] };
       if (m) await q(sb.from('moments').update(row).eq('id', m.id));
       else await q(sb.from('moments').insert(row));
       await removePhotos(picker.removed());

@@ -24,6 +24,8 @@ class Query {
   constructor(t) { this.t = t; this.filters = []; this.orders = []; this.op = 'select'; }
   select() { this.wantRows = true; return this; }
   eq(k, v) { this.filters.push(r => r[k] === v); return this; }
+  lte(k, v) { this.filters.push(r => r[k] <= v); return this; }
+  not(k, op, v) { this.filters.push(r => (op === 'is' && v === null ? r[k] != null : r[k] !== v)); return this; }
   order(k, o = {}) { this.orders.push([k, o.ascending !== false]); return this; }
   limit(n) { this.lim = n; return this; }
   maybeSingle() { this.single1 = 'maybe'; return this; }

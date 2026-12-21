@@ -621,3 +621,12 @@ div.ev-row { cursor: default; background: linear-gradient(135deg, #FDE7EE, #F3E4
 .idea .e { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; background: #FDE7EE; font-size: 16px; }
 .idea:hover, .idea:active { border-color: var(--rose); }
 .ideas .idea:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+/* Memories in the calendar: a softer, dashed banner, so "we did" looks different from "we plan" */
+.cal-bar.mem { background: #FDE7EE; color: #B23A5E; border-style: dashed; }
+.ev-row.mem { background: linear-gradient(135deg, #fff, #FFF4F7); }
+/* Memory form: link to a plan from the calendar */
+.link-note { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding: 10px 12px; border-radius: 14px; background: #F3EEFF; font-size: 13px; color: var(--ink-2); }
+.link-note.ask { background: #FFF4F7; border: 1px dashed #F2B8C8; }
+.link-note + .link-note { margin-top: 8px; }

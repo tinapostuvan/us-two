@@ -2,8 +2,10 @@
 // "count down to this" show up in Counting down on Home: one list, always in sync.
 import { sb, state, q, colorOf, nameOf } from '../supa.js';
 import { $, $$, esc, icon, openSheet, ask, formData, toast, showError, todayStr, fmtDate, ordinal, parseDate, PEOPLE } from '../ui.js';
+import { editMoment } from './timeline.js';
 
 const TOGETHER = '#8B5CF6'; // plans for both of us: the same violet as "we've been" on the map
+const MEMORY = '#E0567A';   // memories without a plan behind them: soft rose
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const EMOJIS = ['✈️', '🏖️', '🎂', '💍', '🎄', '🎉', '🏔️', '🚗', '💕', '🍾', '🎫', '✨', '🍽️', '🎬', '🩺', '💼'];
 
@@ -43,7 +45,7 @@ function eventsOn(day, events, since) {
   return out;
 }
 
-const whoColor = ev => (ev.owner ? colorOf(ev.owner) : TOGETHER);
+const whoColor = ev => (ev.mem ? MEMORY : ev.owner ? colorOf(ev.owner) : TOGETHER);
 const whoName = ev => (ev.owner ? nameOf(ev.owner) : 'Both of us');
 
 async function render(el) {
@@ -51,11 +53,21 @@ async function render(el) {
   const today = todayStr();
   month ||= today.slice(0, 7);
   selected ||= today;
-  const [events, settings] = await Promise.all([
+  const [plans, settings, moments] = await Promise.all([
     q(sb.from('countdowns').select('*').order('date')),
     q(sb.from('settings').select('together_since').eq('id', 1).maybeSingle()),
+    q(sb.from('moments').select('id,title,date,end_date,event_id,photos').order('date')),
   ]);
   const since = settings?.together_since;
+  // Memories join the calendar. One that came from a plan rides on that plan (one banner, with 📸);
+  // the others get their own soft rose banner.
+  const byId = Object.fromEntries(plans.map(ev => [ev.id, ev]));
+  const loose = [];
+  for (const mo of moments) {
+    if (mo.event_id && byId[mo.event_id]) byId[mo.event_id].memory = mo;
+    else loose.push({ mem: mo, id: `m-${mo.id}`, emoji: '📸', title: mo.title, date: mo.date, end_date: mo.end_date, owner: null });
+  }
+  const events = [...plans, ...loose];
 
   // The month grid, Monday first
   const [y, m] = month.split('-').map(Number);
@@ -68,7 +80,7 @@ async function render(el) {
   while (cells.length % 7) cells.push(null);
 
   const dayEvents = eventsOn(selected, events, since);
-  const upcoming = events
+  const upcoming = plans
     .map(ev => ({ ev, on: nextOccurrence(ev, today) }))
     .filter(x => (x.ev.yearly ? x.on : (x.ev.end_date || x.ev.date)) >= today)
     .sort((a, b) => (a.on < b.on ? -1 : 1))
@@ -98,7 +110,7 @@ async function render(el) {
 
       <div class="section-title"><span>${fmtDate(selected, { weekday: 'long', day: 'numeric', month: 'long' })}</span><button class="link" data-add>+ Add</button></div>
       ${dayEvents.length ? `<div class="list">${dayEvents.map(ev => evRow(ev)).join('')}</div>`
-        : `<div class="empty small">Nothing planned on this day.</div>`}
+        : `<div class="empty small">Nothing on this day.</div>`}
 
       ${upcoming.length ? `
         <div class="section-title"><span>Coming up</span></div>
@@ -116,7 +128,12 @@ async function render(el) {
   const add = () => editEvent(null, { date: selected, onSaved: () => render(root) });
   $('[data-add]', el).onclick = add;
   $('.fab', el).onclick = add;
-  $$('[data-ev]', el).forEach(b => b.onclick = () => editEvent(events.find(e => e.id === b.dataset.ev), { onSaved: () => render(root) }));
+  $$('[data-ev]', el).forEach(b => b.onclick = () => {
+    const ev = events.find(e => e.id === b.dataset.ev);
+    const mo = ev.mem || ev.memory; // a memory (or a plan that became one) opens the memory
+    if (mo) openMemory(mo.id);
+    else editEvent(ev, { onSaved: () => render(root) });
+  });
 }
 
 /** Jump to any month: pick a year with the arrows, then tap a month. Months with plans get a dot. */
@@ -205,9 +222,12 @@ function weeks(cells, events, since, today) {
         return `<button class="cal-day ${day === today ? 'today' : ''} ${day === selected ? 'sel' : ''} ${inDay.length ? 'has' : ''}" data-day="${day}" style="grid-column:${i + 1};grid-row:1 / -1">
           <span>${Number(day.slice(8))}</span><b>${hidden ? `+${hidden}` : ''}</b></button>`;
       }).join('')}
-      ${bars.filter(x => x.lane < MAX).map(x => `<div class="cal-bar ${x.starts ? 'start' : ''} ${x.ends ? 'end' : ''} ${x.a === x.b ? 'one' : ''}"
+      ${bars.filter(x => x.lane < MAX).map(x => {
+        const emoji = x.ev.memory ? '📸' : x.ev.emoji;
+        return `<div class="cal-bar ${x.starts ? 'start' : ''} ${x.ends ? 'end' : ''} ${x.a === x.b ? 'one' : ''} ${x.ev.mem ? 'mem' : ''}"
           style="grid-column:${x.a + 1} / ${x.b + 2};grid-row:${x.lane + 2};--c:${whoColor(x.ev)}">
-          <span>${esc(x.a === x.b && x.starts && x.ends ? (x.ev.emoji || x.ev.title) + (x.ev.emoji ? ' ' + x.ev.title : '') : `${x.ev.emoji || ''} ${x.ev.title}`.trim())}</span></div>`).join('')}
+          <span>${esc(`${emoji || ''} ${x.ev.title}`.trim())}</span></div>`;
+      }).join('')}
     </div>`;
   }
   return html;
@@ -219,14 +239,22 @@ function evRow(ev, on) {
   if (ev.end_date && ev.end_date !== ev.date) when.push(`until ${fmtDate(ev.end_date, { day: 'numeric', month: 'short' })}`);
   if (ev.time) when.push(ev.time);
   if (ev.yearly) when.push('every year');
-  const tag = ev.auto ? '' : ev.countdown !== false ? '<span class="chip rose">⏳ counting down</span>' : '';
-  return `<${ev.auto ? 'div' : 'button'} class="card ev-row" ${ev.auto ? '' : `data-ev="${ev.id}"`} style="--who:${whoColor(ev)}">
-    <span class="ev-emoji">${esc(ev.emoji || '✨')}</span>
+  const mo = ev.mem || ev.memory;
+  if (mo?.photos?.length) when.push(`${mo.photos.length} photo${mo.photos.length === 1 ? '' : 's'}`);
+  const tag = ev.auto ? '' : mo ? '<span class="chip rose">📸 memory</span>'
+    : ev.countdown !== false && (ev.yearly || (ev.end_date || ev.date) >= todayStr()) ? '<span class="chip rose">⏳ counting down</span>' : '';
+  return `<${ev.auto ? 'div' : 'button'} class="card ev-row ${ev.mem ? 'mem' : ''}" ${ev.auto ? '' : `data-ev="${ev.id}"`} style="--who:${whoColor(ev)}">
+    <span class="ev-emoji">${esc(ev.mem ? '📸' : ev.emoji || '✨')}</span>
     <span class="grow" style="min-width:0">
       <b class="ellipsis" style="display:block">${esc(ev.title)}</b>
-      <span class="small muted">${esc([whoName(ev), ...when].join(' · '))}</span>
+      <span class="small muted">${esc([ev.mem ? 'Memory' : whoName(ev), ...when].join(' · '))}</span>
     </span>${tag}
   </${ev.auto ? 'div' : 'button'}>`;
+}
+
+async function openMemory(id) {
+  const [mo] = await q(sb.from('moments').select('*').eq('id', id));
+  if (mo) editMoment(mo, { onSaved: () => render(root) });
 }
 
 /**
@@ -253,6 +281,7 @@ export function editEvent(ev, { date, countdown = true, onSaved } = {}) {
       <label class="check"><input type="checkbox" name="yearly" ${ev?.yearly ? 'checked' : ''}> 🔁 Every year (birthdays…)</label>
       ${reminderField(ev)}
       <label class="field"><span>Note (optional)</span><textarea name="note" maxlength="500" placeholder="Flight at 7:05, bring the camera">${esc(ev?.note || '')}</textarea></label>
+      ${ev && !ev.yearly && ev.date <= todayStr() ? '<div data-went></div>' : ''}
       ${ev ? '<button type="button" class="btn ghost block" data-ics>📅 Add to my phone calendar</button>' : ''}
       <div class="actions">
         ${ev ? '<button type="button" class="btn danger" data-del>Delete</button>' : '<button type="button" class="btn ghost" data-close>Cancel</button>'}
@@ -289,6 +318,20 @@ export function editEvent(ev, { date, countdown = true, onSaved } = {}) {
       close(); toast('Saved ✨'); onSaved?.();
     } catch (err) { showError(err); }
   };
+  const went = $('[data-went]', el);
+  if (went) q(sb.from('moments').select('id').eq('event_id', ev.id).limit(1)).then(([mo]) => {
+    went.innerHTML = mo
+      ? '<button type="button" class="btn soft block">📸 Open our memory</button>'
+      : '<button type="button" class="btn rose block">We went! Make it a memory 📸</button>';
+    $('button', went).onclick = () => {
+      close();
+      if (mo) openMemory(mo.id);
+      else editMoment(null, {
+        preset: { title: ev.title, date: ev.date, end_date: ev.end_date || '', event_id: ev.id },
+        onSaved: () => (root?.isConnected ? render(root) : onSaved?.()),
+      });
+    };
+  }).catch(() => {});
   const ics = $('[data-ics]', el);
   if (ics) ics.onclick = () => downloadIcs(ev);
   const del = $('[data-del]', el);

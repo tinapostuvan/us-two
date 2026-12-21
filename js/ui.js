@@ -15,6 +15,16 @@ export const todayStr = () => {
 };
 export const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 export const daysBetween = (a, b) => Math.round((parseDate(b) - parseDate(a)) / 86_400_000);
+/** "12 – 16 August", "30 July – 2 August", "28 Dec 2025 – 2 Jan 2026"; just the day if there's no end. */
+export function fmtRange(start, end, opts = { day: 'numeric', month: 'long' }) {
+  if (!end || end <= start) return fmtDate(start, opts);
+  if (start.slice(0, 4) !== end.slice(0, 4)) {
+    const o = { day: 'numeric', month: 'short', year: 'numeric' };
+    return `${fmtDate(start, o)} – ${fmtDate(end, o)}`;
+  }
+  if (start.slice(0, 7) === end.slice(0, 7)) return `${Number(start.slice(8))} – ${fmtDate(end, opts)}`;
+  return `${fmtDate(start, { ...opts, year: undefined })} – ${fmtDate(end, opts)}`;
+}
 export const fmtDate = (s, opts = { day: 'numeric', month: 'short', year: 'numeric' }) =>
   parseDate(s).toLocaleDateString('en-GB', opts);
 

@@ -62,6 +62,8 @@ create table if not exists public.moments (
   created_by uuid references public.profiles on delete set null default auth.uid(),
   created_at timestamptz not null default now()
 );
+alter table public.moments add column if not exists end_date date;   -- last day of a multi-day trip (optional)
+alter table public.moments add column if not exists event_id uuid references public.countdowns on delete set null; -- the plan this memory came from
 
 create table if not exists public.coupons (
   id uuid primary key default gen_random_uuid(),
