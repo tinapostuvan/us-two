@@ -9,3 +9,7 @@ js/config.js
 # Private notes: stay on this computer only (the repo is public)
 CLAUDE.md
 notes.txt
+
+# Copies of our data and photos, made by scripts/backup.py: private
+backups/
+__pycache__/

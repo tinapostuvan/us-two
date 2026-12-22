@@ -170,6 +170,12 @@ git push
 GitHub publishes it again by itself. The phones get the new version the next time the app opens online.
 If a key changes, update it in `.env` **and** in the GitHub secret.
 
+## Make a backup
+
+Open a terminal in this folder and run `python scripts/backup.py`. Type your app email and password when it asks.
+It saves everything you typed in and all photos into a new folder in `backups/`, which is never uploaded to GitHub.
+It only reads, so it can't change anything in the app. Now and then, copy the newest folder to a USB stick or another drive too.
+
 ## Good to know
 
 - **Photos** are shrunk before upload (to about 0.3–0.5 MB each), so the free 1 GB holds roughly 2,000–3,000 photos.
