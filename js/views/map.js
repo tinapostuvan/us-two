@@ -37,6 +37,9 @@ async function loadCountries() {
 
 async function render(el) {
   alive = true;
+  // Links like #/map/wish (from the Home tiles) open the map on that filter
+  const asked = location.hash.split('/')[2];
+  if (['all', 'wish', 'visited'].includes(asked)) { filter = asked; beenMode = 'pins'; }
   el.innerHTML = `
     <div class="map-page">
       <div id="map"></div>

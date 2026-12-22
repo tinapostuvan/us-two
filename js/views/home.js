@@ -66,8 +66,8 @@ async function render(el) {
 
       <div class="section-title"><span>Us in numbers</span></div>
       <div class="stats">
-        ${statTile('#/map', '🌍', places.filter(p => p.status === 'visited').length, ['place we\'ve been', 'places we\'ve been'], 'lilac')}
-        ${statTile('#/map', '✈️', places.filter(p => p.status === 'wish').length, ['place we dream of', 'places we dream of'], 'sky')}
+        ${statTile('#/map/visited', '🌍', places.filter(p => p.status === 'visited').length, ['place we\'ve been', 'places we\'ve been'], 'lilac')}
+        ${statTile('#/map/wish', '✈️', places.filter(p => p.status === 'wish').length, ['place we dream of', 'places we dream of'], 'sky')}
         ${statTile('#/timeline', '📖', moments.length, ['memory made', 'memories made'], 'rose')}
         ${statTile('#/timeline', '📸', photoCount, ['photo of us', 'photos of us'], 'peach')}
         ${statTile('#/coupons', '🎟️', myCoupons, ['coupon for you', 'coupons for you'], 'butter')}
