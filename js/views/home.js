@@ -21,7 +21,15 @@ async function render(el) {
   const since = settings?.together_since;
   // Counting down = calendar events marked "count down to this". Yearly ones count to the next time.
   const counted = countdowns.filter(c => c.countdown !== false).map(c => ({ ...c, on: nextOccurrence(c, today) }));
+  // Our anniversary counts down too (it isn't stored as an event: it comes from "Together since").
+  if (since) {
+    let on = nextOccurrence({ yearly: true, date: since }, today);
+    if (on <= since) on = nextOccurrence({ yearly: true, date: since }, `${Number(today.slice(0, 4)) + 1}-01-01`);
+    const n = Number(on.slice(0, 4)) - Number(since.slice(0, 4));
+    counted.push({ id: 'anniv', anniv: true, yearly: true, emoji: '🥂', title: `Our ${ordinal(n)} anniversary`, date: since, on, owner: null });
+  }
   const upcoming = counted.filter(c => c.yearly || (c.end_date || c.date) >= today).sort((a, b) => (a.on < b.on ? -1 : 1));
+  const SHOWN = 4; // the 4 closest; the rest behind "See more"
   const past = counted.filter(c => !c.yearly && (c.end_date || c.date) < today);
   const photoCount = moments.reduce((n, m) => n + (m.photos?.length || 0), 0);
   const myCoupons = coupons.filter(c => c.to_user === state.user.id && c.status === 'available').length;
@@ -51,7 +59,8 @@ async function render(el) {
       </section>
 
       <div class="section-title"><span>Counting down</span><span><a class="link" href="#/calendar" style="text-decoration:none;font-size:13px;font-weight:600;margin-right:12px">📅 Calendar</a><button class="link" data-add-cd>+ Add</button></span></div>
-      ${upcoming.length ? `<div class="countdowns">${upcoming.map(cdCard).join('')}</div>`
+      ${upcoming.length ? `<div class="countdowns">${upcoming.map((c, i) => cdCard(c, i >= SHOWN)).join('')}</div>
+        ${upcoming.length > SHOWN ? `<div style="margin-top:10px"><button class="link" data-more>See ${upcoming.length - SHOWN} more</button></div>` : ''}`
         : `<div class="empty"><span class="big">⏳</span>Nothing to count down to yet.<br>Next trip? Next visit? Add one!</div>`}
       ${past.length ? `<div style="margin-top:10px"><button class="link" data-past>Show ${past.length} past countdown${past.length > 1 ? 's' : ''}</button></div>` : ''}
 
@@ -71,7 +80,15 @@ async function render(el) {
 
   $$('[data-since]', el).forEach(b => b.onclick = () => editSince(since));
   $('[data-add-cd]', el).onclick = () => editEvent(null, { countdown: true, onSaved: () => render(root) });
-  $$('[data-cd]', el).forEach(b => b.onclick = () => editEvent(countdowns.find(c => c.id === b.dataset.cd), { onSaved: () => render(root) }));
+  $$('[data-cd]', el).forEach(b => b.onclick = () => b.dataset.cd === 'anniv' ? (location.hash = '#/calendar')
+    : editEvent(countdowns.find(c => c.id === b.dataset.cd), { onSaved: () => render(root) }));
+  const moreBtn = $('[data-more]', el);
+  if (moreBtn) moreBtn.onclick = () => {
+    const hidden = $$('.cd.extra', el);
+    const open = hidden.some(c => !c.hidden);
+    hidden.forEach(c => (c.hidden = open));
+    moreBtn.textContent = open ? `See ${hidden.length} more` : 'Show less';
+  };
   const pastBtn = $('[data-past]', el);
   if (pastBtn) pastBtn.onclick = () => {
     const { el: s } = openSheet(`<h2>Past countdowns</h2><div class="countdowns">${past.reverse().map(cdCard).join('')}</div>`);
@@ -145,7 +162,7 @@ function statTile(href, emoji, n, [one, many], tint) {
   </a>`;
 }
 
-function cdCard(c) {
+function cdCard(c, extra = false) {
   const today = todayStr();
   const on = c.on || c.date;
   const n = daysBetween(today, on);
@@ -155,7 +172,7 @@ function cdCard(c) {
     : `<div class="n">${-n}<small>days ago</small></div>`;
   const color = c.owner ? colorOf(c.owner) : '#8B5CF6'; // whose plan: same colours as the calendar
   const range = c.end_date && !c.yearly ? ` – ${fmtDate(c.end_date, { day: 'numeric', month: 'short' })}` : '';
-  return `<button class="cd ${n === 0 || ongoing ? 'today' : ''}" data-cd="${c.id}" style="--c:${color}">
+  return `<button class="cd ${n === 0 || ongoing ? 'today' : ''} ${extra ? 'extra' : ''}" data-cd="${c.id}" style="--c:${color}"${extra ? ' hidden' : ''}>
     <div class="cd-top"><span class="emoji">${esc(c.emoji)}</span>${label}</div>
     <div class="cd-bottom">
       <div class="t ellipsis">${esc(c.title)}</div>
