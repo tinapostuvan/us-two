@@ -30,6 +30,20 @@ async function render(el) {
   if (fab) fab.onclick = () => create();
   $$('[data-redeem]', el).forEach(b => b.onclick = async () => {
     const c = all.find(x => x.id === b.dataset.redeem);
+    if (c.title === KOALA.title) { // forever: redeeming never uses it up, it just says "Activated" from now on
+      try {
+        await q(sb.from('coupons').update({ redeemed_at: new Date().toISOString() }).eq('id', c.id));
+      } catch (err) { showError(err); return; }
+      render(root);
+      openSheet(`
+        <div style="text-align:center;padding:6px 0 4px">
+          <div style="font-size:64px;line-height:1">🐨</div>
+          <h2 style="margin:12px 0 6px">Koala mode activated!</h2>
+          <p class="muted" style="margin:0">Go cling to ${esc(nameOf(c.from_user))}. No complaints allowed, it's forever ♥</p>
+          <button class="btn rose block" style="margin-top:18px" data-close>Yay 🐨</button>
+        </div>`);
+      return;
+    }
     if (!await ask(`Redeem “${c.title}”?`, `${nameOf(c.from_user)} will see that you've used it.`, 'Redeem ♥')) return;
     try {
       await q(sb.from('coupons').update({ status: 'redeemed', redeemed_at: new Date().toISOString() }).eq('id', c.id));
@@ -49,16 +63,14 @@ async function render(el) {
 }
 
 // ───────── Koala mode is forever ─────────
-// Whoever gave Koala mode gets a banner on the Coupons page when it's gone: when they took it back
-// (remembered on that phone) or when it was redeemed (no unused Koala mode from them left).
-// Tapping the banner gives a fresh one, and it all starts again.
+// Redeeming Koala mode never uses it up (just a happy popup). Whoever takes it back gets a banner on the
+// Coupons page (remembered on that phone); tapping it gives a fresh one, and it all starts again.
 const KOALA_GONE = 'us-two-koala-gone';
 const KOALA = { emoji: '🐨', title: 'Koala mode', description: 'My space is your space, forever' };
 
 function koalaBanner(all) {
   const mine = all.filter(c => c.title === KOALA.title && c.from_user === state.user.id);
-  const used = mine.length && !mine.some(c => c.status === 'available');
-  return (localStorage.getItem(KOALA_GONE) || used) && !mine.some(c => c.status === 'available') && state.partner
+  return localStorage.getItem(KOALA_GONE) && !mine.some(c => c.status === 'available') && state.partner
     ? `<button class="koala-banner" data-koala><span class="k-emo">🐨</span>
         <span class="grow"><b>Take the koala back</b><br><span>${esc(state.partner.name)} misses being your koala 🥺</span></span><span>›</span></button>`
     : '';
@@ -80,6 +92,7 @@ function wireKoala(el, after) {
 
 function coupon(c, tab) {
   const used = c.status === 'redeemed';
+  const activated = c.title === KOALA.title && !used && c.redeemed_at; // Koala mode: redeemed once = on forever
   const when = used && c.redeemed_at ? new Date(c.redeemed_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
   return `
     <div class="coupon ${used ? 'used' : ''}">
@@ -88,7 +101,8 @@ function coupon(c, tab) {
         <div class="small muted">${tab === 'mine' ? `From ${esc(nameOf(c.from_user))}` : `For ${esc(nameOf(c.to_user))}`}</div>
         <h3>${esc(c.title)}</h3>
         ${c.description ? `<div class="desc">${esc(c.description)}</div>` : '<div style="height:8px"></div>'}
-        ${used ? `<span class="chip">Redeemed ${when}</span>`
+        ${activated ? `<span class="chip rose">🐨 Activated, forever</span>${tab === 'mine' ? '' : ` <button class="link" data-del="${c.id}" style="margin-left:8px">Delete</button>`}`
+          : used ? `<span class="chip">Redeemed ${when}</span>`
           : tab === 'mine' ? `<button class="btn rose sm" data-redeem="${c.id}">Redeem</button>`
           : `<span class="chip rose">Not used yet</span> <button class="link" data-del="${c.id}" style="margin-left:8px">Delete</button>`}
       </div>
