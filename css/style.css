@@ -402,7 +402,43 @@ button.link { background: none; border: 0; padding: 0; color: var(--rose-ink); f
   padding: 8px 12px; font-size: 12px; display: grid; gap: 4px;
 }
 .map-legend .row { gap: 7px; }
-.map-filter { position: absolute; z-index: 500; right: 12px; bottom: 12px; }
+.map-filter {
+  position: absolute; z-index: 500; right: 12px; bottom: 12px;
+  display: flex; align-items: center; gap: 4px; padding: 3px;
+  background: rgba(255,255,255,.95); border-radius: 999px; box-shadow: var(--shadow);
+}
+.map-filter .seg { background: transparent; padding: 0; }
+/* Under "Been": the 🌍 button switches between the pins and the world overview */
+.world-btn {
+  width: 34px; height: 34px; flex: none; border-radius: 50%; border: 0; cursor: pointer;
+  display: grid; place-items: center; font-size: 17px; line-height: 1;
+  background: #F1EDEA; transition: background .15s, box-shadow .15s;
+}
+.world-btn.on { background: #EEE6F9; box-shadow: inset 0 0 0 2px #8B5CF6; }
+/* "Been" view: how much of the world we've seen, as three rings */
+.world-stats {
+  position: absolute; z-index: 500; left: 12px; right: 12px; bottom: 62px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+  background: rgba(255,255,255,.95); border-radius: 18px; box-shadow: var(--shadow); padding: 10px 8px;
+}
+.ws { display: grid; justify-items: center; gap: 4px; text-align: center; min-width: 0; }
+.ws-ring { position: relative; width: 54px; height: 54px; }
+.ws-ring svg { display: block; }
+.ws-ring b { position: absolute; inset: 0; display: grid; place-items: center; font: 400 19px/1 var(--serif); color: #6D3FD6; }
+.ws > span { font-size: 11.5px; color: var(--muted); line-height: 1.2; }
+/* Our places as a list, by continent */
+.pl-cont { margin-bottom: 16px; }
+.pl-head { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 0 4px 6px; }
+.pl-item { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; margin-bottom: 6px; overflow: hidden; }
+.pl-country, .pl-spot { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; text-align: left; cursor: pointer; color: var(--ink); }
+.pl-country { padding: 10px 14px; font-weight: 600; }
+.pl-country.plain { cursor: default; }
+.pl-flag { font-size: 20px; line-height: 1; }
+.pl-country .grow { flex: 1; min-width: 0; }
+.pl-spots { border-top: 1px solid var(--line); padding: 4px 0; }
+.pl-spot { padding: 7px 14px 7px 44px; font-size: 14px; justify-content: space-between; }
+.pl-dots { display: inline-flex; gap: 4px; }
+.been-spot { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; cursor: pointer; font-weight: 600; }
 .pin {
   width: 26px; height: 26px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
   display: grid; place-items: center; border: 2.5px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.3);
