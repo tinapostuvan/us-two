@@ -37,7 +37,7 @@ async function render(el) {
   });
   $$('[data-del]', el).forEach(b => b.onclick = async () => {
     const c = all.find(x => x.id === b.dataset.del);
-    if (!await ask(`Take back “${c.title}”?`, '', 'Delete', true)) return;
+    if (!await reallyTakeBack(c)) return;
     try { await q(sb.from('coupons').delete().eq('id', c.id)); render(root); } catch (err) { showError(err); }
   });
 }
@@ -107,6 +107,22 @@ function create() {
       close(); tab = 'given'; toast(`Sent to ${state.partner.name} 🎁`); render(root);
     } catch (err) { showError(err); }
   };
+}
+
+/** Taking a coupon back. Koala mode is forever, so that one begs first, sadder each time. */
+async function reallyTakeBack(c) {
+  if (c.title !== 'Koala mode') return ask(`Take back “${c.title}”?`, '', 'Delete', true);
+  const her = nameOf(c.to_user);
+  const steps = [
+    ['🥺 Are you sure?', `${her} loves being your koala…`, 'Yes, take it back'],
+    ['🥹 Really, really sure?', 'Koalas have feelings too, you know.', 'Still yes'],
+    ['😢 But you said forever…', '“My space is your space, forever.” Remember?', 'I know…'],
+    ['😭 Last chance…', `${her} will be so sad. And she'll cling to you anyway.`, 'Take it back 💔'],
+  ];
+  for (const [title, text, ok] of steps) {
+    if (!await ask(title, text, ok, true)) { toast('Phew. Koala stays 🐨♥'); return false; }
+  }
+  return true;
 }
 
 export default { render };
