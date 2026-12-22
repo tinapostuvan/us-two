@@ -15,6 +15,7 @@ async function render(el) {
       <div class="page-head">
         <div class="row"><a class="icon-btn" href="#/more">${icon.back}</a><div><h1>Coupon <em>book</em></h1></div></div>
       </div>
+      ${koalaBanner(all)}
       <div class="seg" style="margin-bottom:16px">
         <button data-tab="mine" class="${tab === 'mine' ? 'on' : ''}">For me</button>
         <button data-tab="given" class="${tab === 'given' ? 'on' : ''}">I gave ${esc(partner)}</button>
@@ -38,8 +39,43 @@ async function render(el) {
   $$('[data-del]', el).forEach(b => b.onclick = async () => {
     const c = all.find(x => x.id === b.dataset.del);
     if (!await reallyTakeBack(c)) return;
-    try { await q(sb.from('coupons').delete().eq('id', c.id)); render(root); } catch (err) { showError(err); }
+    try {
+      await q(sb.from('coupons').delete().eq('id', c.id));
+      if (c.title === 'Koala mode') localStorage.setItem(KOALA_GONE, '1'); // from now on: "Take the koala back"
+      render(root);
+    } catch (err) { showError(err); }
   });
+  wireKoala(el, () => { tab = 'given'; render(root); });
+}
+
+// ───────── Koala mode is forever ─────────
+// Whoever gave Koala mode gets a banner on the Coupons page when it's gone: when they took it back
+// (remembered on that phone) or when it was redeemed (no unused Koala mode from them left).
+// Tapping the banner gives a fresh one, and it all starts again.
+const KOALA_GONE = 'us-two-koala-gone';
+const KOALA = { emoji: '🐨', title: 'Koala mode', description: 'My space is your space, forever' };
+
+function koalaBanner(all) {
+  const mine = all.filter(c => c.title === KOALA.title && c.from_user === state.user.id);
+  const used = mine.length && !mine.some(c => c.status === 'available');
+  return (localStorage.getItem(KOALA_GONE) || used) && !mine.some(c => c.status === 'available') && state.partner
+    ? `<button class="koala-banner" data-koala><span class="k-emo">🐨</span>
+        <span class="grow"><b>Take the koala back</b><br><span>${esc(state.partner.name)} misses being your koala 🥺</span></span><span>›</span></button>`
+    : '';
+}
+
+function wireKoala(el, after) {
+  const b = $('[data-koala]', el);
+  if (!b) return;
+  b.onclick = async () => {
+    b.disabled = true;
+    try {
+      await q(sb.from('coupons').insert({ ...KOALA, to_user: state.partner.id }));
+      localStorage.removeItem(KOALA_GONE);
+      toast('The koala is back 🐨♥');
+      after?.();
+    } catch (err) { b.disabled = false; showError(err); }
+  };
 }
 
 function coupon(c, tab) {
