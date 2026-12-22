@@ -21,6 +21,8 @@
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; }
+/* No pull-to-refresh while a panel is open, so swiping it down closes it instead (on a phone the page scroller is <html>). */
+html.sheet-open { overscroll-behavior-y: none; }
 body {
   background: var(--bg);
   color: var(--ink);
@@ -277,9 +279,10 @@ button.link { background: none; border: 0; padding: 0; color: var(--rose-ink); f
   position: fixed; inset: 0; z-index: 2000; background: rgba(20, 16, 18, .38);
   display: flex; align-items: flex-end; justify-content: center;
   animation: fade .18s ease-out;
+  overscroll-behavior: contain; touch-action: pan-y;
 }
 .sheet {
-  width: 100%; max-width: 640px; max-height: 92vh; overflow-y: auto;
+  width: 100%; max-width: 640px; max-height: 92vh; overflow-y: auto; overscroll-behavior: contain;
   background: var(--bg); border-radius: 24px 24px 0 0;
   padding: 10px 20px calc(24px + var(--safe-b));
   animation: up .24s cubic-bezier(.2, .8, .2, 1);
@@ -288,6 +291,8 @@ button.link { background: none; border: 0; padding: 0; color: var(--rose-ink); f
 .sheet h2 { font: 400 28px/1.1 var(--serif); margin: 0 0 16px; }
 .sheet .actions { display: flex; gap: 10px; margin-top: 18px; }
 .sheet .actions .btn { flex: 1; }
+.sheet.dragging { animation: none; }
+.sheet.snap { transition: transform .2s ease-out; }
 @keyframes fade { from { opacity: 0; } }
 @keyframes up { from { transform: translateY(40px); opacity: 0; } }
 

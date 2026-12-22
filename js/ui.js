@@ -71,12 +71,42 @@ export function openSheet(html, { onClose } = {}) {
   backdrop.className = 'sheet-backdrop';
   backdrop.innerHTML = `<div class="sheet" role="dialog"><div class="grab"></div>${html}</div>`;
   const el = backdrop.firstElementChild;
-  const close = () => { backdrop.remove(); onClose?.(); };
+  const close = () => {
+    backdrop.remove();
+    if (!$('#sheet-root').children.length) document.documentElement.classList.remove('sheet-open');
+    onClose?.();
+  };
   backdrop.addEventListener('click', e => { if (e.target === backdrop && !el.dataset.busy) close(); });
   $$('[data-close]', el).forEach(b => b.addEventListener('click', close));
   enhanceDates(el);
+  swipeToClose(el, backdrop, close);
   $('#sheet-root').appendChild(backdrop);
+  document.documentElement.classList.add('sheet-open');
   return { el, close };
+}
+
+/** Swipe a sheet down (from its top, when it isn't scrolled) to close it, like a phone's own panels. */
+function swipeToClose(el, backdrop, close) {
+  let startY = null, dy = 0;
+  el.addEventListener('touchstart', e => {
+    if (el.dataset.busy || e.touches.length > 1 || el.scrollTop > 0) { startY = null; return; }
+    startY = e.touches[0].clientY; dy = 0;
+  }, { passive: true });
+  el.addEventListener('touchmove', e => {
+    if (startY == null) return;
+    dy = e.touches[0].clientY - startY;
+    if (dy <= 0 || el.scrollTop > 0) { if (dy < 0) startY = null; el.style.transform = ''; return; }
+    e.preventDefault();                     // we move the sheet instead of scrolling anything
+    el.classList.remove('snap'); el.classList.add('dragging');
+    el.style.transform = `translateY(${dy}px)`;
+    backdrop.style.background = `rgba(20, 16, 18, ${Math.max(0, .38 * (1 - dy / el.offsetHeight))})`;
+  }, { passive: false });
+  el.addEventListener('touchend', () => {
+    if (startY == null) return;
+    startY = null;
+    if (dy > Math.min(140, el.offsetHeight * .25)) { close(); return; }
+    el.classList.add('snap'); el.style.transform = ''; backdrop.style.background = '';
+  });
 }
 
 // ───────── Date fields ─────────

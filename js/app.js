@@ -127,7 +127,7 @@ async function render() {
   const name = routeName();
   current?.destroy?.();
   $$('.nav a').forEach(a => a.classList.toggle('active', a.dataset.tab === (tabOf[name] || name)));
-  $('#sheet-root').innerHTML = '';
+  $('#sheet-root').innerHTML = ''; document.documentElement.classList.remove('sheet-open');
   const view = $('#view');
   view.innerHTML = '';
   current = routes[name];
