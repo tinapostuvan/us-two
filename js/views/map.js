@@ -510,13 +510,14 @@ async function openPlace(p) {
     } catch (err) { showError(err); }
   };
 
-  $('[data-went]', el).onclick = async () => {
-    try {
-      const saved = p.status === 'visited' ? p : await save({ status: 'visited', visited_on: todayStr() });
-      close();
-      await refresh();
-      editMoment(null, { preset: { title: p.name, place_id: saved.id }, onSaved: refresh });
-    } catch (err) { showError(err); }
+  // Nothing is saved yet: the place only becomes "been" when the memory is saved (Cancel changes nothing).
+  $('[data-went]', el).onclick = () => {
+    close();
+    const unsaved = isNew ? {
+      kind: p.kind, name: p.name, country_code: p.country_code || null,
+      lat: p.lat ?? null, lng: p.lng ?? null, google_place_id: p.google_place_id || null,
+    } : null;
+    editMoment(null, { preset: { title: p.name, place_id: p.id, place: unsaved }, onSaved: refresh });
   };
 
   const del = $('[data-del]', el);

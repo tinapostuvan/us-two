@@ -76,7 +76,8 @@ async function render(el) {
 
 /**
  * Add or edit a memory. Used by the timeline, and by the map when you mark a place as visited.
- * `preset` can hold { title, place_id, date, end_date, event_id } for a new memory.
+ * `preset` can hold { title, place_id, place, date, end_date, event_id } for a new memory
+ * (`place`: a place not on the map yet; it's only saved together with the memory).
  */
 export async function editMoment(m, { preset = {}, onSaved } = {}) {
   const [places, plans, links] = await Promise.all([
@@ -138,7 +139,7 @@ export async function editMoment(m, { preset = {}, onSaved } = {}) {
   startIn.addEventListener('change', drawLink); endIn.addEventListener('change', drawLink);
   drawLink();
   const picker = photoPicker($('[data-picker]', el), m?.photos || []);
-  const where = wherePicker($('[data-where]', el), places, places.find(p => p.id === placeId) || null);
+  const where = wherePicker($('[data-where]', el), places, places.find(p => p.id === placeId) || preset.place || null);
 
   $('form', el).onsubmit = async e => {
     e.preventDefault();
